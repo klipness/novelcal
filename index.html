@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>노블시티 공업품 계산기 (0.7.0 ver)</title>
+<title>노블시티 공업품 계산기 (0.7.2 ver)</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css" />
 <style>
   :root {
@@ -883,6 +883,32 @@
     color: var(--text-secondary);
     background: var(--surface-subtle);
     white-space: nowrap;
+  }
+  th.sortable-th {
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.12s, color 0.12s;
+  }
+  th.sortable-th:hover {
+    background: var(--surface-hover);
+    color: var(--text);
+  }
+  th.sortable-th.sort-active {
+    color: var(--primary);
+  }
+  .sort-ind {
+    display: inline-block;
+    margin-left: 4px;
+    font-size: 0.7rem;
+    opacity: 0.35;
+    vertical-align: middle;
+  }
+  th.sortable-th:hover .sort-ind {
+    opacity: 0.75;
+  }
+  th.sortable-th.sort-active .sort-ind {
+    opacity: 1;
+    color: var(--primary);
   }
   tr.done-row { opacity: 0.48; }
   tr.done-row .item-label-text { text-decoration: line-through; }
@@ -2075,7 +2101,7 @@
   <header class="topbar">
     <div class="brand" id="brandHome" title="설계도 목록으로 이동">
       <h1>노블시티 공업품 계산기</h1>
-      <span class="ver-tag">0.7.0 ver</span>
+      <span class="ver-tag">0.7.2 ver</span>
     </div>
     <div class="topbar-right">
       <button id="btnOpenSettings">⚙️ 설정</button>
@@ -2203,6 +2229,10 @@
                 <input type="checkbox" id="marketUseBulk" checked />
                 <span>대량상점 이용</span>
               </label>
+              <label class="market-check-row" for="marketUseCityDev">
+                <input type="checkbox" id="marketUseCityDev" checked />
+                <span>도시 발전도 혜택</span>
+              </label>
               <label class="market-check-row" for="marketUseCraftBonus">
                 <input type="checkbox" id="marketUseCraftBonus" checked />
                 <span>제작 레벨 보너스</span>
@@ -2230,6 +2260,15 @@
                   <span class="market-unit">%</span>
                 </div>
                 <span class="market-hint" id="marketBonusHint">×2.3배 적용</span>
+              </div>
+
+              <div class="market-field-row" id="marketCityDevRow">
+                <label class="market-field-label" for="marketCityDevBonus">도시 발전도 혜택 :</label>
+                <div class="market-input-group">
+                  <input type="number" id="marketCityDevBonus" class="bonus-input" value="3" disabled />
+                  <span class="market-unit">%</span>
+                </div>
+                <span class="market-hint" id="marketCityDevHint">판매가 +3% 고정 (세금 적용 대상)</span>
               </div>
 
               <div class="market-field-row" id="marketCraftBonusRow">
@@ -2280,14 +2319,14 @@
 
             <div class="table-wrap">
               <table>
-                <thead>
+                <thead id="materialsTableHead">
                   <tr>
-                    <th style="width:48px;text-align:center;">완료</th>
-                    <th>원재료명</th>
-                    <th>총 필요량</th>
-                    <th>보유량 차감 (셋 / 개)</th>
-                    <th>추가 필요량</th>
-                    <th style="width:92px;">필요 칸 수</th>
+                    <th class="sortable-th" data-mat-sort="done" data-default-dir="asc" style="width:60px;text-align:center;" title="클릭하여 정렬">완료<span class="sort-ind">⇅</span></th>
+                    <th class="sortable-th" data-mat-sort="name" data-default-dir="asc" title="클릭하여 가나다/ABC순 정렬">원재료명<span class="sort-ind">⇅</span></th>
+                    <th class="sortable-th" data-mat-sort="totalNeed" data-default-dir="desc" title="클릭하여 정렬">총 필요량<span class="sort-ind">⇅</span></th>
+                    <th class="sortable-th" data-mat-sort="owned" data-default-dir="desc" title="클릭하여 정렬">보유량 차감 (셋 / 개)<span class="sort-ind">⇅</span></th>
+                    <th class="sortable-th" data-mat-sort="netNeed" data-default-dir="desc" title="클릭하여 정렬">추가 필요량<span class="sort-ind">⇅</span></th>
+                    <th class="sortable-th" data-mat-sort="slots" data-default-dir="desc" style="width:106px;" title="클릭하여 정렬">필요 칸 수<span class="sort-ind">⇅</span></th>
                   </tr>
                 </thead>
                 <tbody id="materialsTableBody"></tbody>
@@ -2321,7 +2360,7 @@
               <div class="rec-head-top">
                 <div class="rec-title-group">
                   <h2>시세 분석</h2>
-                  <span class="rec-scope-tag">광물 부문 7종 · 순수 시세 기준</span>
+                  <span class="rec-scope-tag">광물 부문 8종 · 순수 시세 기준</span>
                 </div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;">
                   <button type="button" class="btn-sm" id="btnOpenRawPrices">원재료 단가</button>
@@ -2340,8 +2379,8 @@
 
               <div class="rec-controls-bar">
                 <div class="rec-chip-group" id="recFilterGroup">
-                  <button type="button" class="rec-chip active" data-rec-filter="all">전체 (7)</button>
-                  <button type="button" class="rec-chip" data-rec-filter="mineral">광물 설계도 (5)</button>
+                  <button type="button" class="rec-chip active" data-rec-filter="all">전체 (8)</button>
+                  <button type="button" class="rec-chip" data-rec-filter="mineral">광물 설계도 (6)</button>
                   <button type="button" class="rec-chip" data-rec-filter="intro">입문 조합법 (2)</button>
                 </div>
                 <span style="font-size:0.78rem;color:var(--text-secondary);">
@@ -2372,6 +2411,9 @@
                     <option value="profit">개당 순수익순</option>
                     <option value="ratio">기준가 대비 %순</option>
                     <option value="price">개당 시세순</option>
+                    <option value="cost">개당 원가순</option>
+                    <option value="crafts">제작 횟수순</option>
+                    <option value="name">이름순 (가나다)</option>
                   </select>
                 </div>
 
@@ -2621,7 +2663,7 @@
       <div class="modal-body">
         <p style="margin:0;font-size:0.82rem;color:var(--text-secondary);line-height:1.5;">
           디스코드 또는 인게임 <code>/경제뉴스</code> 전문을 그대로 붙여넣으세요.<br />
-          공업품 28종 시세와 광물·농작물·목장 변동률(%)이 자동 추출되어 수익 계산기와 추천 화면에 일괄 반영됩니다.
+          공업품 32종 시세와 광물·농작물·목장 변동률(%)이 자동 추출되어 수익 계산기와 추천 화면에 일괄 반영됩니다.
         </p>
         <textarea id="newsPasteInput" rows="10" style="width:100%;font-size:0.82rem;line-height:1.45;" placeholder="노블시티 경제 뉴스 · ... 내용을 통째로 붙여넣으세요."></textarea>
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
@@ -2649,13 +2691,13 @@
         </p>
         <div class="table-wrap">
           <table>
-            <thead>
+            <thead id="rawPriceTableHead">
               <tr>
-                <th>재료명</th>
-                <th>구분</th>
-                <th style="text-align:right;">위키 기준가</th>
-                <th style="text-align:right;">자동 산출가</th>
-                <th style="text-align:right;">수동 단가 (원)</th>
+                <th class="sortable-th" data-rawprice-sort="name" data-default-dir="asc" title="클릭하여 가나다/ABC순 정렬">재료명<span class="sort-ind">⇅</span></th>
+                <th class="sortable-th" data-rawprice-sort="group" data-default-dir="asc" title="클릭하여 정렬">구분<span class="sort-ind">⇅</span></th>
+                <th class="sortable-th" data-rawprice-sort="base" data-default-dir="desc" style="text-align:right;" title="클릭하여 정렬">위키 기준가<span class="sort-ind">⇅</span></th>
+                <th class="sortable-th" data-rawprice-sort="auto" data-default-dir="desc" style="text-align:right;" title="클릭하여 정렬">자동 산출가<span class="sort-ind">⇅</span></th>
+                <th class="sortable-th" data-rawprice-sort="override" data-default-dir="desc" style="text-align:right;" title="클릭하여 정렬">수동 단가 (원)<span class="sort-ind">⇅</span></th>
               </tr>
             </thead>
             <tbody id="rawPriceTableBody"></tbody>
@@ -2672,7 +2714,7 @@
   <div class="toast" id="toast"></div>
 
 <!-- 기본 프리셋 데이터 -->
-<script id="default-recipes-data" type="application/json" data-preset-version="0.6.1_20261223">
+<script id="default-recipes-data" type="application/json" data-preset-version="0.7.2_20261229">
 [
   {
     "id": "intro_potato_chips",
@@ -4171,6 +4213,192 @@
     ]
   },
   {
+    "id": "crop_royal_wedding_cake",
+    "name": "로열 웨딩 케이크",
+    "category": "작물 비법서",
+    "finalStackSize": 64,
+    "stages": [
+      {
+        "label": "1차 공업품",
+        "outputName": "케이크 반죽",
+        "outputQty": 3,
+        "ingredients": [
+          {
+            "name": "밀",
+            "qty": 4
+          },
+          {
+            "name": "설탕",
+            "qty": 2
+          },
+          {
+            "name": "달걀",
+            "qty": 2
+          },
+          {
+            "name": "우유병",
+            "qty": 1
+          }
+        ],
+        "pattern": [
+          "설탕",
+          "밀",
+          "설탕",
+          "밀",
+          "우유병",
+          "밀",
+          "달걀",
+          "밀",
+          "달걀"
+        ]
+      },
+      {
+        "label": "2차 공업품",
+        "outputName": "스펀지 시트",
+        "outputQty": 2,
+        "ingredients": [
+          {
+            "name": "케이크 반죽",
+            "qty": 4
+          },
+          {
+            "name": "딸기",
+            "qty": 2
+          },
+          {
+            "name": "종이",
+            "qty": 2
+          },
+          {
+            "name": "달콤한 열매",
+            "qty": 1
+          }
+        ],
+        "pattern": [
+          "케이크 반죽",
+          "케이크 반죽",
+          "케이크 반죽",
+          "딸기",
+          "케이크 반죽",
+          "딸기",
+          "종이",
+          "달콤한 열매",
+          "종이"
+        ]
+      },
+      {
+        "label": "3차 공업품",
+        "outputName": "생크림 시트",
+        "outputQty": 2,
+        "ingredients": [
+          {
+            "name": "스펀지 시트",
+            "qty": 4
+          },
+          {
+            "name": "우유병",
+            "qty": 2
+          },
+          {
+            "name": "달콤한 열매",
+            "qty": 2
+          },
+          {
+            "name": "설탕",
+            "qty": 1
+          }
+        ],
+        "pattern": [
+          "스펀지 시트",
+          "우유병",
+          "스펀지 시트",
+          "스펀지 시트",
+          "설탕",
+          "스펀지 시트",
+          "달콤한 열매",
+          "우유병",
+          "달콤한 열매"
+        ]
+      },
+      {
+        "label": "4차 공업품",
+        "outputName": "장식 케이크",
+        "outputQty": 2,
+        "ingredients": [
+          {
+            "name": "사과",
+            "qty": 2
+          },
+          {
+            "name": "달콤한 열매",
+            "qty": 2
+          },
+          {
+            "name": "생크림 시트",
+            "qty": 2
+          },
+          {
+            "name": "설탕",
+            "qty": 2
+          },
+          {
+            "name": "우유병",
+            "qty": 1
+          }
+        ],
+        "pattern": [
+          "사과",
+          "달콤한 열매",
+          "사과",
+          "생크림 시트",
+          "우유병",
+          "생크림 시트",
+          "설탕",
+          "달콤한 열매",
+          "설탕"
+        ]
+      },
+      {
+        "label": "완성품",
+        "outputName": "로열 웨딩 케이크",
+        "outputQty": 1,
+        "ingredients": [
+          {
+            "name": "금 조각",
+            "qty": 2
+          },
+          {
+            "name": "사과",
+            "qty": 2
+          },
+          {
+            "name": "장식 케이크",
+            "qty": 2
+          },
+          {
+            "name": "종이",
+            "qty": 2
+          },
+          {
+            "name": "달콤한 열매",
+            "qty": 1
+          }
+        ],
+        "pattern": [
+          "금 조각",
+          "사과",
+          "금 조각",
+          "장식 케이크",
+          "달콤한 열매",
+          "장식 케이크",
+          "종이",
+          "사과",
+          "종이"
+        ]
+      }
+    ]
+  },
+  {
     "id": "premium_smartphone",
     "name": "프리미엄 스마트폰",
     "category": "광물 설계도",
@@ -4967,6 +5195,192 @@
     ]
   },
   {
+    "id": "mineral_humanoid_robot",
+    "name": "휴머노이드 로봇",
+    "category": "광물 설계도",
+    "finalStackSize": 64,
+    "stages": [
+      {
+        "label": "1차 공업품",
+        "outputName": "로봇 합금",
+        "outputQty": 3,
+        "ingredients": [
+          {
+            "name": "철 주괴",
+            "qty": 4
+          },
+          {
+            "name": "석탄",
+            "qty": 2
+          },
+          {
+            "name": "플라스틱",
+            "qty": 2
+          },
+          {
+            "name": "크리스탈",
+            "qty": 1
+          }
+        ],
+        "pattern": [
+          "철 주괴",
+          "철 주괴",
+          "철 주괴",
+          "석탄",
+          "크리스탈",
+          "석탄",
+          "플라스틱",
+          "철 주괴",
+          "플라스틱"
+        ]
+      },
+      {
+        "label": "2차 공업품",
+        "outputName": "서보 모터",
+        "outputQty": 2,
+        "ingredients": [
+          {
+            "name": "로봇 합금",
+            "qty": 4
+          },
+          {
+            "name": "금 주괴",
+            "qty": 2
+          },
+          {
+            "name": "청금석",
+            "qty": 2
+          },
+          {
+            "name": "크리스탈",
+            "qty": 1
+          }
+        ],
+        "pattern": [
+          "로봇 합금",
+          "금 주괴",
+          "로봇 합금",
+          "로봇 합금",
+          "크리스탈",
+          "로봇 합금",
+          "청금석",
+          "금 주괴",
+          "청금석"
+        ]
+      },
+      {
+        "label": "3차 공업품",
+        "outputName": "로봇 관절",
+        "outputQty": 2,
+        "ingredients": [
+          {
+            "name": "서보 모터",
+            "qty": 4
+          },
+          {
+            "name": "크리스탈",
+            "qty": 2
+          },
+          {
+            "name": "플라스틱",
+            "qty": 2
+          },
+          {
+            "name": "다이아몬드",
+            "qty": 1
+          }
+        ],
+        "pattern": [
+          "크리스탈",
+          "서보 모터",
+          "크리스탈",
+          "서보 모터",
+          "다이아몬드",
+          "서보 모터",
+          "플라스틱",
+          "서보 모터",
+          "플라스틱"
+        ]
+      },
+      {
+        "label": "4차 공업품",
+        "outputName": "로봇 몸체",
+        "outputQty": 2,
+        "ingredients": [
+          {
+            "name": "청금석",
+            "qty": 2
+          },
+          {
+            "name": "플라스틱",
+            "qty": 2
+          },
+          {
+            "name": "로봇 관절",
+            "qty": 2
+          },
+          {
+            "name": "금 주괴",
+            "qty": 2
+          },
+          {
+            "name": "크리스탈",
+            "qty": 1
+          }
+        ],
+        "pattern": [
+          "청금석",
+          "플라스틱",
+          "청금석",
+          "로봇 관절",
+          "크리스탈",
+          "로봇 관절",
+          "금 주괴",
+          "플라스틱",
+          "금 주괴"
+        ]
+      },
+      {
+        "label": "완성품",
+        "outputName": "휴머노이드 로봇",
+        "outputQty": 1,
+        "ingredients": [
+          {
+            "name": "에메랄드",
+            "qty": 2
+          },
+          {
+            "name": "로봇 몸체",
+            "qty": 2
+          },
+          {
+            "name": "크리스탈",
+            "qty": 2
+          },
+          {
+            "name": "금 주괴",
+            "qty": 2
+          },
+          {
+            "name": "다이아몬드",
+            "qty": 1
+          }
+        ],
+        "pattern": [
+          "에메랄드",
+          "다이아몬드",
+          "에메랄드",
+          "로봇 몸체",
+          "크리스탈",
+          "로봇 몸체",
+          "금 주괴",
+          "크리스탈",
+          "금 주괴"
+        ]
+      }
+    ]
+  },
+  {
     "id": "cloth_graphic_tshirt",
     "name": "그래픽 티셔츠",
     "category": "의류 재단서",
@@ -5642,6 +6056,188 @@
           "재단한 정장",
           "인디고풀",
           "재단한 정장"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "cloth_royal_hanbok",
+    "name": "궁중 한복",
+    "category": "의류 재단서",
+    "finalStackSize": 64,
+    "stages": [
+      {
+        "label": "1차 공업품",
+        "outputName": "비단실 타래",
+        "outputQty": 3,
+        "ingredients": [
+          {
+            "name": "실크잎",
+            "qty": 4
+          },
+          {
+            "name": "린넨초",
+            "qty": 3
+          },
+          {
+            "name": "목화",
+            "qty": 2
+          }
+        ],
+        "pattern": [
+          "실크잎",
+          "실크잎",
+          "실크잎",
+          "린넨초",
+          "실크잎",
+          "린넨초",
+          "목화",
+          "린넨초",
+          "목화"
+        ]
+      },
+      {
+        "label": "2차 공업품",
+        "outputName": "궁중 비단",
+        "outputQty": 2,
+        "ingredients": [
+          {
+            "name": "비단실 타래",
+            "qty": 4
+          },
+          {
+            "name": "인디고풀",
+            "qty": 2
+          },
+          {
+            "name": "루비꽃",
+            "qty": 2
+          },
+          {
+            "name": "금 조각",
+            "qty": 1
+          }
+        ],
+        "pattern": [
+          "인디고풀",
+          "비단실 타래",
+          "인디고풀",
+          "비단실 타래",
+          "금 조각",
+          "비단실 타래",
+          "루비꽃",
+          "비단실 타래",
+          "루비꽃"
+        ]
+      },
+      {
+        "label": "3차 공업품",
+        "outputName": "색동 옷감",
+        "outputQty": 2,
+        "ingredients": [
+          {
+            "name": "궁중 비단",
+            "qty": 4
+          },
+          {
+            "name": "루비꽃",
+            "qty": 2
+          },
+          {
+            "name": "인디고풀",
+            "qty": 2
+          },
+          {
+            "name": "목화",
+            "qty": 1
+          }
+        ],
+        "pattern": [
+          "루비꽃",
+          "궁중 비단",
+          "루비꽃",
+          "궁중 비단",
+          "목화",
+          "궁중 비단",
+          "인디고풀",
+          "궁중 비단",
+          "인디고풀"
+        ]
+      },
+      {
+        "label": "4차 공업품",
+        "outputName": "한복 본판",
+        "outputQty": 2,
+        "ingredients": [
+          {
+            "name": "린넨초",
+            "qty": 2
+          },
+          {
+            "name": "색동 옷감",
+            "qty": 2
+          },
+          {
+            "name": "목화",
+            "qty": 2
+          },
+          {
+            "name": "종이",
+            "qty": 2
+          },
+          {
+            "name": "금 조각",
+            "qty": 1
+          }
+        ],
+        "pattern": [
+          "린넨초",
+          "색동 옷감",
+          "린넨초",
+          "목화",
+          "금 조각",
+          "목화",
+          "종이",
+          "색동 옷감",
+          "종이"
+        ]
+      },
+      {
+        "label": "완성품",
+        "outputName": "궁중 한복",
+        "outputQty": 1,
+        "ingredients": [
+          {
+            "name": "금 조각",
+            "qty": 2
+          },
+          {
+            "name": "한복 본판",
+            "qty": 2
+          },
+          {
+            "name": "루비꽃",
+            "qty": 2
+          },
+          {
+            "name": "인디고풀",
+            "qty": 2
+          },
+          {
+            "name": "에메랄드",
+            "qty": 1
+          }
+        ],
+        "pattern": [
+          "금 조각",
+          "한복 본판",
+          "금 조각",
+          "루비꽃",
+          "에메랄드",
+          "루비꽃",
+          "인디고풀",
+          "한복 본판",
+          "인디고풀"
         ]
       }
     ]
@@ -6365,6 +6961,192 @@
         ]
       }
     ]
+  },
+  {
+    "id": "fish_marine_cosmetic_set",
+    "name": "마린 화장품 세트",
+    "category": "수산 가공서",
+    "finalStackSize": 64,
+    "stages": [
+      {
+        "label": "1차 공업품",
+        "outputName": "생선 추출물",
+        "outputQty": 3,
+        "ingredients": [
+          {
+            "name": "파인애플",
+            "qty": 4
+          },
+          {
+            "name": "약초",
+            "qty": 2
+          },
+          {
+            "name": "뼛가루",
+            "qty": 2
+          },
+          {
+            "name": "갈린 물고기",
+            "qty": 1
+          }
+        ],
+        "pattern": [
+          "약초",
+          "파인애플",
+          "약초",
+          "파인애플",
+          "갈린 물고기",
+          "파인애플",
+          "뼛가루",
+          "파인애플",
+          "뼛가루"
+        ]
+      },
+      {
+        "label": "2차 공업품",
+        "outputName": "콜라겐 원액",
+        "outputQty": 2,
+        "ingredients": [
+          {
+            "name": "생선 추출물",
+            "qty": 4
+          },
+          {
+            "name": "약초",
+            "qty": 2
+          },
+          {
+            "name": "유리병",
+            "qty": 2
+          },
+          {
+            "name": "뼛가루",
+            "qty": 1
+          }
+        ],
+        "pattern": [
+          "생선 추출물",
+          "생선 추출물",
+          "생선 추출물",
+          "약초",
+          "생선 추출물",
+          "약초",
+          "유리병",
+          "뼛가루",
+          "유리병"
+        ]
+      },
+      {
+        "label": "3차 공업품",
+        "outputName": "콜라겐 크림",
+        "outputQty": 2,
+        "ingredients": [
+          {
+            "name": "콜라겐 원액",
+            "qty": 4
+          },
+          {
+            "name": "루비꽃",
+            "qty": 2
+          },
+          {
+            "name": "달콤한 열매",
+            "qty": 2
+          },
+          {
+            "name": "금 조각",
+            "qty": 1
+          }
+        ],
+        "pattern": [
+          "콜라겐 원액",
+          "루비꽃",
+          "콜라겐 원액",
+          "콜라겐 원액",
+          "금 조각",
+          "콜라겐 원액",
+          "달콤한 열매",
+          "루비꽃",
+          "달콤한 열매"
+        ]
+      },
+      {
+        "label": "4차 공업품",
+        "outputName": "마린 앰플",
+        "outputQty": 2,
+        "ingredients": [
+          {
+            "name": "유리병",
+            "qty": 2
+          },
+          {
+            "name": "루비꽃",
+            "qty": 2
+          },
+          {
+            "name": "콜라겐 크림",
+            "qty": 2
+          },
+          {
+            "name": "종이",
+            "qty": 2
+          },
+          {
+            "name": "달콤한 열매",
+            "qty": 1
+          }
+        ],
+        "pattern": [
+          "유리병",
+          "루비꽃",
+          "유리병",
+          "콜라겐 크림",
+          "달콤한 열매",
+          "콜라겐 크림",
+          "종이",
+          "루비꽃",
+          "종이"
+        ]
+      },
+      {
+        "label": "완성품",
+        "outputName": "마린 화장품 세트",
+        "outputQty": 1,
+        "ingredients": [
+          {
+            "name": "금 조각",
+            "qty": 2
+          },
+          {
+            "name": "마린 앰플",
+            "qty": 2
+          },
+          {
+            "name": "루비꽃",
+            "qty": 2
+          },
+          {
+            "name": "종이",
+            "qty": 2
+          },
+          {
+            "name": "갈린 물고기",
+            "qty": 1
+          }
+        ],
+        "pattern": [
+          "금 조각",
+          "마린 앰플",
+          "금 조각",
+          "루비꽃",
+          "갈린 물고기",
+          "루비꽃",
+          "종이",
+          "마린 앰플",
+          "종이"
+        ]
+      }
+    ]
   }
 ]
 </script>
@@ -6400,14 +7182,15 @@
     'recipe_1797913051395',
     'recipe_1797936095243',
     'recipe_1797937321132',
-    'recipe_1797937707126'
+    'recipe_1797937707126',
+    'mineral_humanoid_robot'
   ]);
   const MINERAL_RECOMMEND_NAMES = new Set([
     '금장 랜턴', '청금석 브로치',
-    '프리미엄 스마트폰', '다이아몬드 반지', '전기 자동차', '스위스 명품 시계', 'AI 반도체 서버'
+    '프리미엄 스마트폰', '다이아몬드 반지', '전기 자동차', '스위스 명품 시계', 'AI 반도체 서버', '휴머노이드 로봇'
   ]);
 
-  // 위키 100% 기본 판매가 (28종 전체)
+  // 위키 100% 기본 판매가 (32종 전체)
   const BASE_SELL_PRICES = {
     '어묵꼬치': 750, '감자칩 봉지': 750, '면 손수건': 750,
     '생선 통조림': 800, '당근 잼': 800, '털실 목도리': 800,
@@ -6418,7 +7201,9 @@
     '싱글몰트 위스키': 5100, '프리미엄 보드카': 5200, '다크 명품 초콜릿': 5700,
     '스위스 명품 시계': 5750, '전기 자동차': 7000, '고급 초밥 세트': 7200,
     '실크 스카프': 7500, 'AI 반도체 서버': 8000, '비스포크 정장': 8000,
-    '다이아몬드 반지': 8150, '프리미엄 캐비어 세트': 10000
+    '다이아몬드 반지': 8150, '프리미엄 캐비어 세트': 10000,
+    '로열 웨딩 케이크': 13000, '궁중 한복': 13000,
+    '휴머노이드 로봇': 16500, '마린 화장품 세트': 18000
   };
 
   // 광물 부문 원재료 기준가 및 조달 성격
@@ -6549,6 +7334,7 @@ AI 반도체 서버 · 7,234 루블 ▲2% 프리미엄 스마트폰 · 4,846 루
       marketPrices: {},
       marketUseBulk: true,
       marketBulkBonus: 130,
+      marketUseCityDev: true,
       marketUseCraftBonus: true,
       marketCraftBonus: 0,
       marketUseTax: true,
@@ -6561,6 +7347,7 @@ AI 반도체 서버 · 7,234 루블 ▲2% 프리미엄 스마트폰 · 4,846 루
       recFilter: 'all',
       recCostMode: 'full',
       recSort: 'margin',
+      recSortDir: 'desc',
       recMatStatus: {},
       recExcludeMats: [],
       recWarehouse: {}
@@ -6573,6 +7360,38 @@ AI 반도체 서버 · 7,234 루블 ▲2% 프리미엄 스마트폰 · 4,846 루
   let currentSubTab = 'market';
   let craftingPreviewIdx = -1;
   let draftRecipe = null;
+  let materialsSort = { key: null, dir: 'asc' };
+  let stageTableSort = {};
+  let rawPriceSort = { key: null, dir: 'asc' };
+
+  function compareKoText(a, b) {
+    return String(a ?? '').localeCompare(String(b ?? ''), 'ko-KR', { numeric: true, sensitivity: 'base' });
+  }
+
+  function toggleSortState(cur, key, defaultDir = 'asc') {
+    if (cur && cur.key === key) {
+      return { key, dir: cur.dir === 'asc' ? 'desc' : 'asc' };
+    }
+    return { key, dir: defaultDir };
+  }
+
+  function sortIndHtml(activeKey, activeDir, colKey) {
+    if (activeKey !== colKey) return '<span class="sort-ind">⇅</span>';
+    return `<span class="sort-ind">${activeDir === 'asc' ? '▲' : '▼'}</span>`;
+  }
+
+  function syncSortIndicators(theadEl, attrName, sortState) {
+    if (!theadEl) return;
+    theadEl.querySelectorAll(`th[${attrName}]`).forEach(th => {
+      const colKey = th.getAttribute(attrName);
+      const isActive = sortState && sortState.key === colKey;
+      th.classList.toggle('sort-active', !!isActive);
+      const ind = th.querySelector('.sort-ind');
+      if (ind) {
+        ind.textContent = isActive ? (sortState.dir === 'asc' ? '▲' : '▼') : '⇅';
+      }
+    });
+  }
 
   function loadState() {
     const preset = getEmbeddedPresetInfo();
@@ -6600,6 +7419,7 @@ AI 반도체 서버 · 7,234 루블 ▲2% 프리미엄 스마트폰 · 4,846 루
         marketPrices: parsed.marketPrices || {},
         marketUseBulk: typeof parsed.marketUseBulk === 'boolean' ? parsed.marketUseBulk : true,
         marketBulkBonus: Number.isFinite(Number(parsed.marketBulkBonus)) ? Math.max(0, Number(parsed.marketBulkBonus)) : 130,
+        marketUseCityDev: typeof parsed.marketUseCityDev === 'boolean' ? parsed.marketUseCityDev : true,
         marketUseCraftBonus: typeof parsed.marketUseCraftBonus === 'boolean' ? parsed.marketUseCraftBonus : true,
         marketCraftBonus: parsed.marketCraftBonus !== undefined && parsed.marketCraftBonus !== '' && Number.isFinite(Number(parsed.marketCraftBonus)) ? Math.max(0, Number(parsed.marketCraftBonus)) : 0,
         marketUseTax: typeof parsed.marketUseTax === 'boolean' ? parsed.marketUseTax : true,
@@ -6611,7 +7431,8 @@ AI 반도체 서버 · 7,234 루블 ▲2% 프리미엄 스마트폰 · 4,846 루
         newsMeta: parsed.newsMeta || null,
         recFilter: parsed.recFilter || 'all',
         recCostMode: parsed.recCostMode === 'miner' ? 'miner' : 'full',
-        recSort: (['margin', 'profit', 'ratio', 'price'].includes(parsed.recSort) ? parsed.recSort : 'margin'),
+        recSort: (['margin', 'profit', 'ratio', 'price', 'name', 'cost', 'craftable', 'crafts'].includes(parsed.recSort) ? parsed.recSort : 'margin'),
+        recSortDir: parsed.recSortDir === 'asc' ? 'asc' : 'desc',
         recMatStatus: (parsed.recMatStatus && typeof parsed.recMatStatus === 'object') ? parsed.recMatStatus : {},
         recExcludeMats: Array.isArray(parsed.recExcludeMats) ? parsed.recExcludeMats : [],
         recWarehouse: (parsed.recWarehouse && typeof parsed.recWarehouse === 'object') ? parsed.recWarehouse : {}
@@ -7038,7 +7859,6 @@ AI 반도체 서버 · 7,234 루블 ▲2% 프리미엄 스마트폰 · 4,846 루
 
   // 화면 1 렌더링 (한 줄 4개, 핵심 재료 3종 + 시세 분석 효율 TOP 3 금/은/동 테두리)
   function renderGallery() {
-    ensureDefaultNewsLoaded();
 
     const dateBadge = document.getElementById('galleryNewsDate');
     if (dateBadge) {
@@ -7073,7 +7893,7 @@ AI 반도체 서버 · 7,234 루블 ▲2% 프리미엄 스마트폰 · 4,846 루
       ignoreFilter: true
     });
     const rankMap = new Map();
-    rankRows.slice(0, 3).forEach((row, idx) => {
+    rankRows.filter(row => row.unitPrice > 0).slice(0, 3).forEach((row, idx) => {
       rankMap.set(row.recipe.id, {
         rank: idx + 1,
         roiPct: row.roiPct
@@ -7218,6 +8038,8 @@ AI 반도체 서버 · 7,234 루블 ▲2% 프리미엄 스마트폰 · 4,846 루
     const s = Number(recipe.finalStackSize) || 64;
     const useBulk = !!state.marketUseBulk;
     const bonusPct = Math.max(0, Number(state.marketBulkBonus) || 0);
+    const useCityDev = !!state.marketUseCityDev;
+    const cityDevBonusPct = 3;
     const useCraftBonus = !!state.marketUseCraftBonus;
     const craftBonusPct = Math.max(0, Number(state.marketCraftBonus) || 0);
     const useTax = !!state.marketUseTax;
@@ -7229,12 +8051,15 @@ AI 반도체 서버 · 7,234 루블 ▲2% 프리미엄 스마트폰 · 4,846 루
     if (qtyMetaEl) qtyMetaEl.textContent = `목표 ${fmtNum(total)}개 (${fmtStacks(total, s)})`;
 
     const bulkChk = document.getElementById('marketUseBulk');
+    const cityDevChk = document.getElementById('marketUseCityDev');
     const craftChk = document.getElementById('marketUseCraftBonus');
     const taxChk = document.getElementById('marketUseTax');
     const priceIn = document.getElementById('marketUnitPrice');
     const bonusIn = document.getElementById('marketBulkBonus');
     const bonusRow = document.getElementById('marketBonusRow');
     const bonusHint = document.getElementById('marketBonusHint');
+    const cityDevIn = document.getElementById('marketCityDevBonus');
+    const cityDevRow = document.getElementById('marketCityDevRow');
     const craftIn = document.getElementById('marketCraftBonus');
     const craftRow = document.getElementById('marketCraftBonusRow');
     const craftHint = document.getElementById('marketCraftBonusHint');
@@ -7243,6 +8068,7 @@ AI 반도체 서버 · 7,234 루블 ▲2% 프리미엄 스마트폰 · 4,846 루
     const taxHint = document.getElementById('marketTaxHint');
 
     if (bulkChk) bulkChk.checked = useBulk;
+    if (cityDevChk) cityDevChk.checked = useCityDev;
     if (craftChk) craftChk.checked = useCraftBonus;
     if (taxChk) taxChk.checked = useTax;
     if (syncInputs) {
@@ -7251,6 +8077,11 @@ AI 반도체 서버 · 7,234 루블 ▲2% 프리미엄 스마트폰 · 4,846 루
       if (craftIn) craftIn.value = state.marketCraftBonus !== '' ? state.marketCraftBonus : '';
       if (taxIn) taxIn.value = state.marketTaxRate !== '' ? state.marketTaxRate : '';
     }
+    if (cityDevIn) {
+      cityDevIn.value = String(cityDevBonusPct);
+      cityDevIn.disabled = true;
+    }
+    if (cityDevRow) cityDevRow.classList.toggle('disabled', !useCityDev);
     if (bonusIn) bonusIn.disabled = !useBulk;
     if (bonusRow) bonusRow.classList.toggle('disabled', !useBulk);
     if (craftIn) craftIn.disabled = !useCraftBonus;
@@ -7271,7 +8102,9 @@ AI 반도체 서버 · 7,234 루블 ▲2% 프리미엄 스마트폰 · 4,846 루
     }
 
     const effectiveUnit = Math.floor(unitPrice * appliedMultiplier + 1e-9);
-    const grossRevenue = total * effectiveUnit;
+    const baseGrossRevenue = total * effectiveUnit;
+    const cityDevBonusAmount = useCityDev ? Math.floor(baseGrossRevenue * (cityDevBonusPct / 100) + 1e-9) : 0;
+    const grossRevenue = baseGrossRevenue + cityDevBonusAmount;
     const taxAmount = useTax ? Math.floor(grossRevenue * (taxRate / 100) + 1e-9) : 0;
     const craftBonusAmount = useCraftBonus ? Math.floor(grossRevenue * (craftBonusPct / 100) + 1e-9) : 0;
     const netRevenue = Math.max(0, grossRevenue - taxAmount + craftBonusAmount);
@@ -7284,9 +8117,10 @@ AI 반도체 서버 · 7,234 루블 ▲2% 프리미엄 스마트폰 · 4,846 루
       } else {
         const effStr = effectiveUnit.toLocaleString('ko-KR');
         const basePart = useBulk
-          ? `개당 ${unitPrice.toLocaleString('ko-KR')}원 × ${Number(appliedMultiplier.toFixed(4))}배 (${effStr}원) × ${fmtNum(total)}개 = ${fmtWon(grossRevenue)}원`
-          : `개당 ${unitPrice.toLocaleString('ko-KR')}원 × ${fmtNum(total)}개 = ${fmtWon(grossRevenue)}원 (일반 판매)`;
+          ? `개당 ${unitPrice.toLocaleString('ko-KR')}원 × ${Number(appliedMultiplier.toFixed(4))}배 (${effStr}원) × ${fmtNum(total)}개 = ${fmtWon(baseGrossRevenue)}원`
+          : `개당 ${unitPrice.toLocaleString('ko-KR')}원 × ${fmtNum(total)}개 = ${fmtWon(baseGrossRevenue)}원 (일반 판매)`;
         const parts = [basePart];
+        if (useCityDev) parts.push(`+ 도시 발전도 ${fmtWon(cityDevBonusAmount)}원 (+${cityDevBonusPct}% · 과세 판매가 ${fmtWon(grossRevenue)}원)`);
         if (useTax) parts.push(`− 세금 ${fmtWon(taxAmount)}원 (${Number(taxRate.toFixed(2))}%)`);
         if (useCraftBonus && craftBonusPct > 0) parts.push(`+ 레벨 보너스 ${fmtWon(craftBonusAmount)}원 (${Number(craftBonusPct.toFixed(2))}%)`);
         bdEl.textContent = parts.join(' ');
@@ -7298,6 +8132,7 @@ AI 반도체 서버 · 7,234 루블 ▲2% 프리미엄 스마트폰 · 4,846 루
     const recipe = getActiveRecipe();
     const checkedMap = state.checkedRaw[recipe.id] || {};
     const tbody = document.getElementById('materialsTableBody');
+    syncSortIndicators(document.getElementById('materialsTableHead'), 'data-mat-sort', materialsSort);
 
     if (plan.rawList.length === 0) {
       tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:24px;">필요한 원재료가 없습니다.</td></tr>`;
@@ -7305,7 +8140,24 @@ AI 반도체 서버 · 7,234 루블 ▲2% 프리미엄 스마트폰 · 4,846 루
       return;
     }
 
-    tbody.innerHTML = plan.rawList.map(item => {
+    const sortedRawList = plan.rawList.slice();
+    if (materialsSort.key) {
+      const dir = materialsSort.dir === 'asc' ? 1 : -1;
+      const k = materialsSort.key;
+      sortedRawList.sort((a, b) => {
+        let diff = 0;
+        if (k === 'name') diff = compareKoText(a.name, b.name);
+        else if (k === 'done') diff = (checkedMap[a.name] ? 1 : 0) - (checkedMap[b.name] ? 1 : 0);
+        else if (k === 'totalNeed') diff = a.totalNeed - b.totalNeed;
+        else if (k === 'owned') diff = a.owned - b.owned;
+        else if (k === 'netNeed') diff = a.netNeed - b.netNeed;
+        else if (k === 'slots') diff = a.slots - b.slots;
+        if (diff !== 0) return diff * dir;
+        return compareKoText(a.name, b.name);
+      });
+    }
+
+    tbody.innerHTML = sortedRawList.map(item => {
       const checked = !!checkedMap[item.name];
       const ownSets = item.stackSize > 1 ? Math.floor(item.owned / item.stackSize) : 0;
       const ownRem = item.stackSize > 1 ? item.owned % item.stackSize : item.owned;
@@ -7420,7 +8272,21 @@ AI 반도체 서버 · 7,234 루블 ▲2% 프리미엄 스마트폰 · 4,846 루
       const ownSets = outStack > 1 ? Math.floor(st.owned / outStack) : 0;
       const ownRem = outStack > 1 ? st.owned % outStack : st.owned;
 
-      const ingRows = st.ingredients.map(ing => {
+      const stSort = stageTableSort[idx] || { key: null, dir: 'asc' };
+      const sortedIngs = st.ingredients.slice();
+      if (stSort.key) {
+        const dir = stSort.dir === 'asc' ? 1 : -1;
+        sortedIngs.sort((a, b) => {
+          let diff = 0;
+          if (stSort.key === 'name') diff = compareKoText(a.name, b.name);
+          else if (stSort.key === 'qtyPerCraft') diff = a.qtyPerCraft - b.qtyPerCraft;
+          else if (stSort.key === 'totalNeed') diff = a.totalNeed - b.totalNeed;
+          if (diff !== 0) return diff * dir;
+          return compareKoText(a.name, b.name);
+        });
+      }
+
+      const ingRows = sortedIngs.map(ing => {
         const s = getStackSize(ing.name);
         return `
           <tr>
@@ -7510,9 +8376,9 @@ AI 반도체 서버 · 7,234 루블 ▲2% 프리미엄 스마트폰 · 4,846 루
                 <table>
                   <thead>
                     <tr>
-                      <th>재료명</th>
-                      <th>1회 필요량</th>
-                      <th>총 필요량</th>
+                      <th class="sortable-th ${stSort.key === 'name' ? 'sort-active' : ''}" data-stage-sort="name" data-stage-idx="${idx}" data-default-dir="asc" title="클릭하여 가나다/ABC순 정렬">재료명${sortIndHtml(stSort.key, stSort.dir, 'name')}</th>
+                      <th class="sortable-th ${stSort.key === 'qtyPerCraft' ? 'sort-active' : ''}" data-stage-sort="qtyPerCraft" data-stage-idx="${idx}" data-default-dir="desc" title="클릭하여 정렬">1회 필요량${sortIndHtml(stSort.key, stSort.dir, 'qtyPerCraft')}</th>
+                      <th class="sortable-th ${stSort.key === 'totalNeed' ? 'sort-active' : ''}" data-stage-sort="totalNeed" data-stage-idx="${idx}" data-default-dir="desc" title="클릭하여 정렬">총 필요량${sortIndHtml(stSort.key, stSort.dir, 'totalNeed')}</th>
                     </tr>
                   </thead>
                   <tbody>${ingRows}</tbody>
@@ -7628,6 +8494,7 @@ AI 반도체 서버 · 7,234 루블 ▲2% 프리미엄 스마트폰 · 4,846 루
     const total = Math.max(0, Math.floor(qty));
     const useBulk = !!state.marketUseBulk;
     const bonusPct = Math.max(0, Number(state.marketBulkBonus) || 0);
+    const useCityDev = !!state.marketUseCityDev;
     const useCraftBonus = !!state.marketUseCraftBonus;
     const craftBonusPct = Math.max(0, Number(state.marketCraftBonus) || 0);
     const useTax = !!state.marketUseTax;
@@ -7635,11 +8502,13 @@ AI 반도체 서버 · 7,234 루블 ▲2% 프리미엄 스마트폰 · 4,846 루
 
     const appliedMultiplier = useBulk ? (1 + bonusPct / 100) : 1;
     const effectiveUnit = Math.floor(up * appliedMultiplier + 1e-9);
-    const grossRevenue = total * effectiveUnit;
+    const baseGrossRevenue = total * effectiveUnit;
+    const cityDevBonusAmount = useCityDev ? Math.floor(baseGrossRevenue * 0.03 + 1e-9) : 0;
+    const grossRevenue = baseGrossRevenue + cityDevBonusAmount;
     const taxAmount = useTax ? Math.floor(grossRevenue * (taxRate / 100) + 1e-9) : 0;
     const craftBonusAmount = useCraftBonus ? Math.floor(grossRevenue * (craftBonusPct / 100) + 1e-9) : 0;
     const netRevenue = Math.max(0, grossRevenue - taxAmount + craftBonusAmount);
-    return { effectiveUnit, grossRevenue, taxAmount, craftBonusAmount, netRevenue };
+    return { effectiveUnit, baseGrossRevenue, cityDevBonusAmount, grossRevenue, taxAmount, craftBonusAmount, netRevenue };
   }
 
   // 공업품 1개당 정확한 이론 원재료 소모량 (분수 유지)
@@ -7725,25 +8594,41 @@ AI 반도체 서버 · 7,234 루블 ▲2% 프리미엄 스마트폰 · 4,846 루
     const dateMatch = text.match(/노블시티\s*경제\s*뉴스\s*·\s*([^\n\r]+)/);
     const dateLabel = dateMatch ? dateMatch[1].trim() : formatDateStamp();
 
-    const avgMatch = text.match(/공업품\s*\d+개\s*평균\s*(▲|▼)?\s*(\d+(?:\.\d+)?)%/);
+    const avgMatch = text.match(/공업품\s*(\d+)개\s*평균\s*(▲|▼)?\s*(\d+(?:\.\d+)?)%/);
+    let totalItems = 0;
     let avgChange = 0;
     if (avgMatch) {
-      avgChange = Number(avgMatch[2]) * (avgMatch[1] === '▼' ? -1 : 1);
+      totalItems = Number(avgMatch[1]) || 0;
+      avgChange = Number(avgMatch[3]) * (avgMatch[2] === '▼' ? -1 : 1);
     }
 
     const parseTopSection = (header) => {
       const idx = text.indexOf(header);
       if (idx < 0) return [];
-      const sub = text.slice(idx, idx + 260);
+      const afterHeader = text.slice(idx + header.length);
+      const lines = afterHeader.split(/\r?\n/);
       const out = [];
-      const re = /([1-3])\.\s*([^\n\r▲▼0-9]+?)\s*(▲|▼)\s*(\d+(?:\.\d+)?)%/g;
-      let m;
-      while ((m = re.exec(sub)) !== null && out.length < 3) {
-        out.push({
-          rank: Number(m[1]),
-          name: m[2].trim(),
-          change: Number(m[4]) * (m[3] === '▼' ? -1 : 1)
-        });
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line) {
+          if (out.length > 0) break;
+          continue;
+        }
+        if (/^(?:상승|하락)\s*TOP\s*3|어제\s*판매량|주류|식품|전자|사치품|패션|수산/.test(line)) {
+          break;
+        }
+        const m = line.match(/^(?:(?:[1-3]\.|[🥇🥈🥉])\s*)?(.+?)\s*(?:(▲|▼)\s*(\d+(?:\.\d+)?)%|(0)%)$/);
+        if (m) {
+          const val = m[4] !== undefined ? 0 : Number(m[3]) * (m[2] === '▼' ? -1 : 1);
+          out.push({
+            rank: out.length + 1,
+            name: m[1].trim(),
+            change: val
+          });
+          if (out.length >= 3) break;
+        } else if (out.length > 0) {
+          break;
+        }
       }
       return out;
     };
@@ -7785,6 +8670,7 @@ AI 반도체 서버 · 7,234 루블 ▲2% 프리미엄 스마트폰 · 4,846 루
 
     state.newsMeta = {
       dateLabel,
+      totalItems,
       avgChange,
       topUp,
       topDown,
@@ -7794,11 +8680,7 @@ AI 반도체 서버 · 7,234 루블 ▲2% 프리미엄 스마트폰 · 4,846 루
     return { ok: true, matchedItems, matchedRaws, dateLabel };
   }
 
-  function ensureDefaultNewsLoaded() {
-    if (!state.newsMeta) {
-      parseEconomicNews(DEFAULT_NEWS_TEXT, true);
-    }
-  }
+
 
   function hasWarehouseInput() {
     const wh = state.recWarehouse || {};
@@ -7833,6 +8715,7 @@ AI 반도체 서버 · 7,234 루블 ▲2% 프리미엄 스마트폰 · 4,846 루
   function computeMineralRecommendations(opts = {}) {
     const costMode = opts.costMode || 'full';
     const sortKey = opts.sortKey || 'margin';
+    const sortDir = opts.sortDir === 'asc' ? 'asc' : 'desc';
     const useMatStatus = !!opts.useMatStatus;
     const useExclude = !!opts.useExclude;
     const excludeSet = useExclude ? new Set(state.recExcludeMats || []) : new Set();
@@ -7897,15 +8780,33 @@ AI 반도체 서버 · 7,234 루블 ▲2% 프리미엄 스마트폰 · 4,846 루
       });
     }
 
+    const dir = sortDir === 'asc' ? 1 : -1;
     rows.sort((a, b) => {
-      if (sortKey === 'ratio') return b.ratioPct - a.ratioPct;
-      if (sortKey === 'price') return b.unitPrice - a.unitPrice;
-      if (sortKey === 'profit') return b.unitProfit - a.unitProfit;
-      // 기본값: 수익비순 (파밍 원가 제외 모드 등 roiPct가 null이면 개당 순수익순 보조)
-      const ra = a.roiPct === null ? -Infinity : a.roiPct;
-      const rb = b.roiPct === null ? -Infinity : b.roiPct;
-      if (rb !== ra) return rb - ra;
-      return b.unitProfit - a.unitProfit;
+      let diff = 0;
+      if (sortKey === 'name') {
+        diff = compareKoText(a.recipe.name, b.recipe.name);
+      } else if (sortKey === 'ratio') {
+        diff = a.ratioPct - b.ratioPct;
+      } else if (sortKey === 'price') {
+        diff = a.unitPrice - b.unitPrice;
+      } else if (sortKey === 'cost') {
+        diff = a.unitCost - b.unitCost;
+      } else if (sortKey === 'profit') {
+        diff = a.unitProfit - b.unitProfit;
+      } else if (sortKey === 'crafts') {
+        diff = a.craftsPerSet - b.craftsPerSet;
+      } else if (sortKey === 'craftable') {
+        const ca = (!a.craftable || a.craftable.unlimited) ? Number.MAX_SAFE_INTEGER : a.craftable.maxCraft;
+        const cb = (!b.craftable || b.craftable.unlimited) ? Number.MAX_SAFE_INTEGER : b.craftable.maxCraft;
+        diff = ca - cb;
+      } else {
+        // 기본값: 수익비순 (파밍 원가 제외 모드 등 roiPct가 null이면 개당 순수익순 보조)
+        const ra = a.roiPct === null ? -Infinity : a.roiPct;
+        const rb = b.roiPct === null ? -Infinity : b.roiPct;
+        diff = ra !== rb ? (ra - rb) : (a.unitProfit - b.unitProfit);
+      }
+      if (diff !== 0) return diff * dir;
+      return compareKoText(a.recipe.name, b.recipe.name);
     });
 
     return rows;
@@ -7995,7 +8896,6 @@ AI 반도체 서버 · 7,234 루블 ▲2% 프리미엄 스마트폰 · 4,846 루
   }
 
   function renderRecommend() {
-    ensureDefaultNewsLoaded();
 
     const recDateBadge = document.getElementById('recNewsDate');
     if (recDateBadge) {
@@ -8010,13 +8910,18 @@ AI 반도체 서버 · 7,234 루블 ▲2% 프리미엄 스마트폰 · 4,846 루
 
     const costMode = state.recCostMode || 'full';
     const isMinerExcluded = costMode === 'miner';
-    const sortKey = ['margin', 'profit', 'ratio', 'price'].includes(state.recSort) ? state.recSort : 'margin';
+    const validRecSorts = ['margin', 'profit', 'ratio', 'price', 'name', 'cost', 'craftable', 'crafts'];
+    const sortKey = validRecSorts.includes(state.recSort) ? state.recSort : 'margin';
+    const sortDir = state.recSortDir === 'asc' ? 'asc' : 'desc';
     const activeStatusCnt = getActiveMatStatusCount();
     const excludeList = state.recExcludeMats || [];
     const showWarehouseCol = hasWarehouseInput();
 
     const sortSel = document.getElementById('recSortSelect');
-    if (sortSel) sortSel.value = sortKey;
+    if (sortSel) {
+      const hasOpt = Array.from(sortSel.options).some(o => o.value === sortKey);
+      if (hasOpt) sortSel.value = sortKey;
+    }
 
     // 아래 순위표 현재 적용 상태 배지들
     const badgesEl = document.getElementById('recActiveBadges');
@@ -8041,10 +8946,12 @@ AI 반도체 서버 · 7,234 루블 ▲2% 프리미엄 스마트폰 · 4,846 루
       sortKey: 'margin',
       useMatStatus: false,
       useExclude: false
-    }).slice(0, 3);
+    }).filter(row => row.unitPrice > 0).slice(0, 3);
 
     const top3El = document.getElementById('recTop3Grid');
-    top3El.innerHTML = top3Rows.map((row, idx) => {
+    if (top3Rows.length === 0) {
+      top3El.innerHTML = `<div style="grid-column:1/-1;padding:24px 16px;text-align:center;color:var(--text-muted);background:var(--surface);border:1px dashed var(--border-strong);border-radius:var(--radius);font-size:0.86rem;">시세 데이터가 없습니다. 상단 입력창에 <code>/경제뉴스</code> 전문을 붙여넣으면 추천 TOP 3가 표시됩니다.</div>`;
+    } else top3El.innerHTML = top3Rows.map((row, idx) => {
       const rank = idx + 1;
       const roiStr = row.roiPct === null ? '-' : `${Math.round(row.roiPct).toLocaleString('ko-KR')}%`;
       return `
@@ -8078,6 +8985,7 @@ AI 반도체 서버 · 7,234 루블 ▲2% 프리미엄 스마트폰 · 4,846 루
     const tableRows = computeMineralRecommendations({
       costMode,
       sortKey,
+      sortDir,
       useMatStatus: true,
       useExclude: true
     });
@@ -8092,16 +9000,22 @@ AI 반도체 서버 · 7,234 루블 ▲2% 프리미엄 스마트폰 · 4,846 루
     theadEl.innerHTML = `
       <tr>
         <th style="width:48px;text-align:center;">순위</th>
-        <th>공업품</th>
-        <th class="num">오늘 시세</th>
-        <th class="num">${costColTitle}</th>
-        <th class="num">개당 순수익</th>
-        <th class="num" title="판매가 ÷ 원가 × 100% (100%가 본전, 높을수록 효율 우수)">${roiColTitle}</th>
-        ${showWarehouseCol ? '<th class="num">제작 가능 (보유량)</th>' : ''}
-        <th class="num">필요 제작 횟수 (셋당)</th>
+        <th class="sortable-th ${sortKey === 'name' ? 'sort-active' : ''}" data-rec-sort="name" data-default-dir="asc" title="클릭하여 가나다/ABC순 정렬">공업품${sortIndHtml(sortKey, sortDir, 'name')}</th>
+        <th class="num sortable-th ${sortKey === 'price' ? 'sort-active' : ''}" data-rec-sort="price" data-default-dir="desc" title="클릭하여 오늘 시세순 정렬">오늘 시세${sortIndHtml(sortKey, sortDir, 'price')}</th>
+        <th class="num sortable-th ${sortKey === 'cost' ? 'sort-active' : ''}" data-rec-sort="cost" data-default-dir="asc" title="클릭하여 원가순 정렬">${costColTitle}${sortIndHtml(sortKey, sortDir, 'cost')}</th>
+        <th class="num sortable-th ${sortKey === 'profit' ? 'sort-active' : ''}" data-rec-sort="profit" data-default-dir="desc" title="클릭하여 개당 순수익순 정렬">개당 순수익${sortIndHtml(sortKey, sortDir, 'profit')}</th>
+        <th class="num sortable-th ${sortKey === 'margin' ? 'sort-active' : ''}" data-rec-sort="margin" data-default-dir="desc" title="판매가 ÷ 원가 × 100% (클릭하여 정렬)">${roiColTitle}${sortIndHtml(sortKey, sortDir, 'margin')}</th>
+        ${showWarehouseCol ? `<th class="num sortable-th ${sortKey === 'craftable' ? 'sort-active' : ''}" data-rec-sort="craftable" data-default-dir="desc" title="클릭하여 제작 가능 수량순 정렬">제작 가능 (보유량)${sortIndHtml(sortKey, sortDir, 'craftable')}</th>` : ''}
+        <th class="num sortable-th ${sortKey === 'crafts' ? 'sort-active' : ''}" data-rec-sort="crafts" data-default-dir="asc" title="클릭하여 제작 횟수순 정렬">필요 제작 횟수 (셋당)${sortIndHtml(sortKey, sortDir, 'crafts')}</th>
       </tr>
     `;
 
+    const hasAnyPrice = tableRows.some(r => r.unitPrice > 0);
+    if (!hasAnyPrice) {
+      tbodyEl.innerHTML = `<tr><td colspan="${showWarehouseCol ? 8 : 7}" style="text-align:center;color:var(--text-muted);padding:28px;">입력된 시세 데이터가 없습니다. 상단 입력창에 <code>/경제뉴스</code> 전문을 붙여넣어 시세를 적용해 주세요.</td></tr>`;
+      renderNewsSummaryPanel();
+      return;
+    }
     if (tableRows.length === 0) {
       tbodyEl.innerHTML = `<tr><td colspan="${showWarehouseCol ? 8 : 7}" style="text-align:center;color:var(--text-muted);padding:26px;">조건에 맞는 공업품이 없습니다. 계산 설정의 제외 필터를 확인해 주세요.</td></tr>`;
       renderNewsSummaryPanel();
@@ -8202,7 +9116,7 @@ AI 반도체 서버 · 7,234 루블 ▲2% 프리미엄 스마트폰 · 4,846 루
         <span class="news-date-tag">${esc(meta.dateLabel)}</span>
       </div>
       <div class="news-avg-box">
-        <span style="font-weight:600;color:var(--text-secondary);">전체 28종 평균</span>
+        <span style="font-weight:600;color:var(--text-secondary);">전체 ${meta.totalItems || 32}종 평균</span>
         <span>${formatChangeBadge(meta.avgChange)}</span>
       </div>
       <div>
@@ -8218,14 +9132,38 @@ AI 반도체 서버 · 7,234 루블 ▲2% 프리미엄 스마트폰 · 4,846 루
         <div class="news-mineral-grid">${mineralHtml}</div>
       </div>
       <div class="news-footnote">
-        * 현재 추천 목록은 <strong>광물 부문 7종</strong>(입문 광물 2종 + 광물 설계도 5종)을 우선 지원하며, 작물·의류·수산 부문은 추후 업데이트에서 추가될 예정입니다.
+        * 현재 추천 목록은 <strong>광물 부문 8종</strong>(입문 광물 2종 + 광물 설계도 6종)을 우선 지원하며, 작물·의류·수산 부문은 추후 업데이트에서 추가될 예정입니다.
       </div>
     `;
   }
 
   function renderRawPriceModal() {
     const tbody = document.getElementById('rawPriceTableBody');
+    syncSortIndicators(document.getElementById('rawPriceTableHead'), 'data-rawprice-sort', rawPriceSort);
     const keys = Object.keys(RAW_MATERIAL_DEFS);
+    if (rawPriceSort.key) {
+      const dir = rawPriceSort.dir === 'asc' ? 1 : -1;
+      const k = rawPriceSort.key;
+      keys.sort((a, b) => {
+        let diff = 0;
+        if (k === 'name') diff = compareKoText(a, b);
+        else if (k === 'group') diff = compareKoText(RAW_MATERIAL_DEFS[a].group, RAW_MATERIAL_DEFS[b].group);
+        else if (k === 'base') diff = RAW_MATERIAL_DEFS[a].base - RAW_MATERIAL_DEFS[b].base;
+        else if (k === 'auto') diff = getAutoRawPrice(a) - getAutoRawPrice(b);
+        else if (k === 'override') {
+          const oa = state.rawPriceOverrides[a];
+          const ob = state.rawPriceOverrides[b];
+          const ha = oa !== undefined && oa !== '' && Number.isFinite(Number(oa));
+          const hb = ob !== undefined && ob !== '' && Number.isFinite(Number(ob));
+          if (!ha && !hb) return compareKoText(a, b);
+          if (!ha) return 1;
+          if (!hb) return -1;
+          diff = Number(oa) - Number(ob);
+        }
+        if (diff !== 0) return diff * dir;
+        return compareKoText(a, b);
+      });
+    }
     tbody.innerHTML = keys.map(name => {
       const def = RAW_MATERIAL_DEFS[name];
       const autoVal = getAutoRawPrice(name);
@@ -8393,6 +9331,11 @@ AI 반도체 서버 · 7,234 루블 ▲2% 프리미엄 스마트폰 · 4,846 루
     renderMarketTab(false);
     saveState();
   });
+  document.getElementById('marketUseCityDev').addEventListener('change', (e) => {
+    state.marketUseCityDev = e.target.checked;
+    renderMarketTab(false);
+    saveState();
+  });
   document.getElementById('marketUnitPrice').addEventListener('input', (e) => {
     const recipe = getActiveRecipe();
     const raw = e.target.value.trim();
@@ -8478,6 +9421,13 @@ AI 반도체 서버 · 7,234 루블 ▲2% 프리미엄 스마트폰 · 4,846 루
   document.getElementById('btnAlignZeroSurplus').addEventListener('click', alignZeroSurplus);
   document.getElementById('surplusPill').addEventListener('click', alignZeroSurplus);
 
+  document.getElementById('materialsTableHead').addEventListener('click', (e) => {
+    const th = e.target.closest('th[data-mat-sort]');
+    if (!th) return;
+    materialsSort = toggleSortState(materialsSort, th.dataset.matSort, th.dataset.defaultDir || 'asc');
+    renderDetail();
+  });
+
   document.getElementById('materialsTableBody').addEventListener('change', (e) => {
     if (!e.target.classList.contains('raw-check')) return;
     const recipe = getActiveRecipe();
@@ -8528,6 +9478,13 @@ AI 반도체 서버 · 7,234 루블 ▲2% 프리미엄 스마트폰 · 4,846 루
   });
 
   document.getElementById('stagesContainer').addEventListener('click', (e) => {
+    const sortTh = e.target.closest('th[data-stage-sort]');
+    if (sortTh) {
+      const idx = sortTh.dataset.stageIdx;
+      stageTableSort[idx] = toggleSortState(stageTableSort[idx], sortTh.dataset.stageSort, sortTh.dataset.defaultDir || 'asc');
+      renderDetail();
+      return;
+    }
     const recipe = getActiveRecipe();
     if (e.target.classList.contains('inv-mode-btn')) {
       const idx = e.target.dataset.stage;
@@ -8781,6 +9738,20 @@ AI 반도체 서버 · 7,234 루블 ▲2% 프리미엄 스마트폰 · 4,846 루
       }
       return;
     }
+    const sortTh = e.target.closest('th[data-rec-sort]');
+    if (sortTh) {
+      const key = sortTh.dataset.recSort;
+      const defDir = sortTh.dataset.defaultDir || 'desc';
+      if (state.recSort === key) {
+        state.recSortDir = state.recSortDir === 'asc' ? 'desc' : 'asc';
+      } else {
+        state.recSort = key;
+        state.recSortDir = defDir;
+      }
+      renderRecommend();
+      saveState();
+      return;
+    }
     const filterBtn = e.target.closest('[data-rec-filter]');
     if (filterBtn) {
       state.recFilter = filterBtn.dataset.recFilter;
@@ -8793,6 +9764,7 @@ AI 반도체 서버 · 7,234 루블 ▲2% 프리미엄 스마트폰 · 4,846 루
 
   document.getElementById('recSortSelect').addEventListener('change', (e) => {
     state.recSort = e.target.value;
+    state.recSortDir = ['name', 'cost', 'crafts'].includes(state.recSort) ? 'asc' : 'desc';
     renderRecommend();
     saveState();
   });
@@ -8946,9 +9918,15 @@ AI 반도체 서버 · 7,234 루블 ▲2% 프리미엄 스마트폰 · 4,846 루
   });
 
   document.getElementById('btnOpenRawPrices').addEventListener('click', () => {
-    ensureDefaultNewsLoaded();
     renderRawPriceModal();
     document.getElementById('rawPriceModal').classList.add('open');
+  });
+
+  document.getElementById('rawPriceTableHead').addEventListener('click', (e) => {
+    const th = e.target.closest('th[data-rawprice-sort]');
+    if (!th) return;
+    rawPriceSort = toggleSortState(rawPriceSort, th.dataset.rawpriceSort, th.dataset.defaultDir || 'asc');
+    renderRawPriceModal();
   });
 
   document.getElementById('rawPriceTableBody').addEventListener('input', (e) => {
