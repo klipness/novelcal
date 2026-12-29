@@ -7152,7 +7152,7 @@
 </script>
 
 <!-- 전체 아이템 이미지 DB (외부 파일 분리: images/noblecity/ + images/vanilla/) -->
-<script src="item_db.js"></script>
+<script src="item_db.js?v=0.7.2"></script>
 <!-- 추가 커스텀 이미지 매핑(선택) -->
 <script id="item-images-data" type="application/json">
 {
@@ -7344,6 +7344,7 @@ AI 반도체 서버 · 7,234 루블 ▲2% 프리미엄 스마트폰 · 4,846 루
       rawPriceChanges: {},
       rawPriceOverrides: {},
       newsMeta: null,
+      lastAutoNewsId: '',
       recFilter: 'all',
       recCostMode: 'full',
       recSort: 'margin',
@@ -7429,6 +7430,7 @@ AI 반도체 서버 · 7,234 루블 ▲2% 프리미엄 스마트폰 · 4,846 루
         rawPriceChanges: parsed.rawPriceChanges || {},
         rawPriceOverrides: parsed.rawPriceOverrides || {},
         newsMeta: parsed.newsMeta || null,
+        lastAutoNewsId: parsed.lastAutoNewsId || '',
         recFilter: parsed.recFilter || 'all',
         recCostMode: parsed.recCostMode === 'miner' ? 'miner' : 'full',
         recSort: (['margin', 'profit', 'ratio', 'price', 'name', 'cost', 'craftable', 'crafts'].includes(parsed.recSort) ? parsed.recSort : 'margin'),
@@ -9953,11 +9955,31 @@ AI 반도체 서버 · 7,234 루블 ▲2% 프리미엄 스마트폰 · 4,846 루
   window.addEventListener('hashchange', handleRouteChange);
   window.addEventListener('popstate', handleRouteChange);
 
+  async function loadLatestNewsFromRepo() {
+    if (window.location.protocol === 'file:') return;
+    try {
+      const res = await fetch(`./latest_news.json?t=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data || typeof data.rawText !== 'string' || !data.rawText.trim()) return;
+      const msgId = String(data.messageId || data.updatedAt || data.rawText.slice(0, 60));
+      const hasPrices = Object.keys(state.marketPrices || {}).some(k => Number(state.marketPrices[k]) > 0);
+      if (state.lastAutoNewsId === msgId && hasPrices) return;
+      const parsed = parseEconomicNews(data.rawText, false);
+      if (parsed.ok) {
+        state.lastAutoNewsId = msgId;
+        renderAll('recipe');
+        showToast(`${parsed.dateLabel} 경제 뉴스 자동 반영 완료`);
+      }
+    } catch {}
+  }
+
   applyHashRoute();
   syncSubTabUI();
   if (window.location.hash) updateUrlHash(true);
   else lastHandledHash = window.location.hash;
   renderAll('recipe');
+  loadLatestNewsFromRepo();
 })();
 </script>
 </body>
