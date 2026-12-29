@@ -1,2 +1,2 @@
-# py
-silsp
+# Novelcity calculator
+AI Slop
