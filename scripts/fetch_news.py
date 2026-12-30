@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import urllib.request
 from datetime import datetime, timezone, timedelta
 
@@ -8,23 +9,31 @@ CHANNEL_ID = os.environ["DISCORD_CHANNEL_ID"].strip()
 OUTPUT_PATH = "latest_news.json"
 
 
+def clean_markdown(text: str) -> str:
+    # 디스코드 커스텀 이모지(<:name:id>, <a:name:id>) 제거
+    text = re.sub(r"<a?:[^:]+:\d+>", "", text)
+    # 굵게(**), 밑줄(__), 취소선(~~), 인라인 코드(`) 기호 제거
+    text = re.sub(r"[*_`~]+", "", text)
+    return text.strip()
+
+
 def extract_text(msg: dict) -> str:
     parts = []
     if msg.get("content"):
-        parts.append(msg["content"])
+        parts.append(clean_markdown(msg["content"]))
     for emb in msg.get("embeds", []):
         if emb.get("title"):
-            parts.append(emb["title"])
+            parts.append(clean_markdown(emb["title"]))
         if emb.get("description"):
-            parts.append(emb["description"])
+            parts.append(clean_markdown(emb["description"]))
         for field in emb.get("fields", []):
-            name = (field.get("name") or "").strip()
-            val = (field.get("value") or "").strip()
+            name = clean_markdown(field.get("name") or "")
+            val = clean_markdown(field.get("value") or "")
             if name:
                 parts.append(name)
             if val:
                 parts.append(val)
-        footer = (emb.get("footer") or {}).get("text")
+        footer = clean_markdown((emb.get("footer") or {}).get("text") or "")
         if footer:
             parts.append(footer)
     return "\n".join(parts).strip()
