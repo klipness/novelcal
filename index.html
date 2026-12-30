@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>노블시티 공업품 계산기 (0.7.2 ver)</title>
+<title>노블시티 공업품 계산기 (0.7.3 ver)</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css" />
 <style>
   :root {
@@ -2101,7 +2101,7 @@
   <header class="topbar">
     <div class="brand" id="brandHome" title="설계도 목록으로 이동">
       <h1>노블시티 공업품 계산기</h1>
-      <span class="ver-tag">0.7.2 ver</span>
+      <span class="ver-tag">0.7.3 ver</span>
     </div>
     <div class="topbar-right">
       <button id="btnOpenSettings">⚙️ 설정</button>
@@ -2363,6 +2363,7 @@
                   <span class="rec-scope-tag">광물 부문 8종 · 순수 시세 기준</span>
                 </div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="btn-sm" id="btnRecForceRefresh" title="저장소의 latest_news.json을 강제로 다시 불러옵니다">🔄 시세 새로고침</button>
                   <button type="button" class="btn-sm" id="btnOpenRawPrices">원재료 단가</button>
                   <button type="button" class="btn-sm" id="btnOpenNewsModal">상세 입력</button>
                 </div>
@@ -2470,6 +2471,15 @@
           <div style="display:flex;gap:8px;">
             <button class="btn-sm" id="btnFontPixel">픽셀 글꼴</button>
             <button class="btn-sm" id="btnFontDefault">일반 글꼴</button>
+          </div>
+        </div>
+
+        <div class="setting-group">
+          <h3>데이터 관리</h3>
+          <p class="setting-desc">시세가 갱신되지 않거나 이전 브라우저 기록을 비우고 싶을 때 사용할 수 있습니다.</p>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <button type="button" class="btn-sm" id="btnForceRefreshNews">🔄 최신 시세 다시 불러오기</button>
+            <button type="button" class="btn-sm btn-danger" id="btnResetAllData">🗑️ 저장 기록 전체 초기화</button>
           </div>
         </div>
 
@@ -2714,7 +2724,7 @@
   <div class="toast" id="toast"></div>
 
 <!-- 기본 프리셋 데이터 -->
-<script id="default-recipes-data" type="application/json" data-preset-version="0.7.2_20261229">
+<script id="default-recipes-data" type="application/json" data-preset-version="0.7.3_20261230">
 [
   {
     "id": "intro_potato_chips",
@@ -7152,7 +7162,7 @@
 </script>
 
 <!-- 전체 아이템 이미지 DB (외부 파일 분리: images/noblecity/ + images/vanilla/) -->
-<script src="item_db.js?v=0.7.2"></script>
+<script src="item_db.js?v=0.7.3"></script>
 <!-- 추가 커스텀 이미지 매핑(선택) -->
 <script id="item-images-data" type="application/json">
 {
@@ -9955,24 +9965,52 @@ AI 반도체 서버 · 7,234 루블 ▲2% 프리미엄 스마트폰 · 4,846 루
   window.addEventListener('hashchange', handleRouteChange);
   window.addEventListener('popstate', handleRouteChange);
 
-  async function loadLatestNewsFromRepo() {
-    if (window.location.protocol === 'file:') return;
+  async function loadLatestNewsFromRepo(force = false) {
+    if (window.location.protocol === 'file:') {
+      if (force) showToast('로컬 파일(file://)에서는 자동 시세를 불러올 수 없습니다.');
+      return;
+    }
     try {
       const res = await fetch(`./latest_news.json?t=${Date.now()}`, { cache: 'no-store' });
-      if (!res.ok) return;
+      if (!res.ok) {
+        if (force) showToast('저장소에서 latest_news.json을 찾지 못했습니다.');
+        return;
+      }
       const data = await res.json();
-      if (!data || typeof data.rawText !== 'string' || !data.rawText.trim()) return;
-      const msgId = String(data.messageId || data.updatedAt || data.rawText.slice(0, 60));
+      if (!data || typeof data.rawText !== 'string' || !data.rawText.trim()) {
+        if (force) showToast('latest_news.json에 유효한 뉴스 데이터가 없습니다.');
+        return;
+      }
+      const msgId = `${String(data.messageId || '')}|${String(data.updatedAt || data.rawText.slice(0, 60))}`;
       const hasPrices = Object.keys(state.marketPrices || {}).some(k => Number(state.marketPrices[k]) > 0);
-      if (state.lastAutoNewsId === msgId && hasPrices) return;
+      if (!force && state.lastAutoNewsId === msgId && hasPrices) return;
       const parsed = parseEconomicNews(data.rawText, false);
       if (parsed.ok) {
         state.lastAutoNewsId = msgId;
         renderAll('recipe');
-        showToast(`${parsed.dateLabel} 경제 뉴스 자동 반영 완료`);
+        showToast(`${parsed.dateLabel} 경제 뉴스 ${force ? '강제 ' : '자동 '}반영 완료`);
+      } else if (force) {
+        showToast('경제 뉴스에서 시세 데이터를 파싱하지 못했습니다.');
       }
-    } catch {}
+    } catch {
+      if (force) showToast('최신 시세를 불러오는 중 오류가 발생했습니다.');
+    }
   }
+
+  document.getElementById('btnRecForceRefresh')?.addEventListener('click', () => {
+    loadLatestNewsFromRepo(true);
+  });
+
+  document.getElementById('btnForceRefreshNews')?.addEventListener('click', () => {
+    document.getElementById('settingsModal').classList.remove('open');
+    loadLatestNewsFromRepo(true);
+  });
+
+  document.getElementById('btnResetAllData')?.addEventListener('click', () => {
+    if (!confirm('브라우저에 저장된 모든 기록(시세, 보유량, 진행 횟수, 설정)을 초기화하고 새로고침할까요?')) return;
+    try { localStorage.removeItem(STORAGE_KEY); } catch {}
+    location.reload();
+  });
 
   applyHashRoute();
   syncSubTabUI();
